@@ -9,3 +9,11 @@
 {"timestamp":"01:57:04.361","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
 {"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
 {"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"20:14:19.532","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
+{"timestamp":"20:14:19.533","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
+{"timestamp":"20:14:19.534","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
+{"timestamp":"20:14:19.536","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
+{"timestamp":"20:14:19.537","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
+{"timestamp":"20:14:27.394","source":"Server","level":"ERROR","message":"Error: UNKNOWN: unknown error, write"}
+{"timestamp":"20:14:27.396","source":"Server","level":"ERROR","message":"⨯ \"uncaughtException:\" Error: UNKNOWN: unknown error, write"}
+{"timestamp":"20:14:27.397","source":"Server","level":"ERROR","message":"⨯ \"uncaughtException: \" Error: UNKNOWN: unknown error, write"}
