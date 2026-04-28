@@ -139,7 +139,8 @@ export function resolveFilamentSettings(
       temperatureC: parsed.data.drying?.temperatureC ?? readEnrichedNumber(enrichment.data, ["dryer", "temp"]) ?? settings.drying?.temperatureC,
       timeHours: parsed.data.drying?.timeHours ?? readEnrichedNumber(enrichment.data, ["dryer", "time"]) ?? settings.drying?.timeHours
     },
-    bambuProfileId: parsed.data.printerProfileRefs?.bambu ?? readEnrichedString(enrichment.data, ["metadata", "bambuID"]) ?? settings.bambuProfileId
+    bambuProfileId: parsed.data.printerProfileRefs?.bambu ?? readEnrichedString(enrichment.data, ["metadata", "bambuID"]) ?? settings.bambuProfileId,
+    amsSlotTarget: readAmsSlotTarget(parsed.data.customFields)
   });
   settings.sourceTrace.push("tag_and_enrichment_values");
 
@@ -272,6 +273,16 @@ function readEnrichedNumber(data: Record<string, unknown> | undefined, path: str
   return readNumber(readPath(data, path));
 }
 
+function readAmsSlotTarget(data: Record<string, unknown> | undefined) {
+  const record = readRecord(data, ["amsSlotTarget"]);
+  if (!record) return undefined;
+  const externalSpool = readBoolean(record.externalSpool);
+  const amsId = readNumber(record.amsId);
+  const trayId = readNumber(record.trayId);
+  if (amsId === undefined && trayId === undefined && externalSpool === undefined) return undefined;
+  return { amsId, trayId, externalSpool };
+}
+
 function readRecord(data: Record<string, unknown> | undefined, path: string[]) {
   const value = readPath(data, path);
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -289,5 +300,15 @@ function readPath(data: Record<string, unknown> | undefined, path: string[]): un
 function readNumber(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function readBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
   return undefined;
 }

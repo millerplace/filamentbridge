@@ -1,4 +1,4 @@
-export type SourceType = "pasted_json" | "manual_form" | "api" | "mock" | "nfc_hook";
+export type SourceType = "pasted_json" | "manual_form" | "api" | "mock" | "nfc_hook" | "bambu_ams";
 
 export type TemperatureRange = {
   min?: number;
@@ -135,6 +135,46 @@ export type BambuSyncResult = {
   status: "preview" | "dry_run" | "sent" | "failed" | "skipped";
   preview: BambuSyncPreview;
   response?: Record<string, unknown>;
+  error?: string;
+};
+
+export type BambuAmsTrayScan = {
+  source: "ams" | "virtual_tray";
+  amsId: number;
+  trayId: number;
+  occupied: boolean;
+  trayUuid?: string;
+  tagUid?: string;
+  trayInfoIdx?: string;
+  filamentType?: string;
+  productName?: string;
+  color?: string;
+  nozzleTemperature?: TemperatureRange;
+  bedTemperature?: TemperatureRange;
+  remainingPercent?: number;
+  weightGrams?: number;
+  raw: Record<string, unknown>;
+};
+
+export type BambuAmsParseResult = {
+  ok: boolean;
+  scans: BambuAmsTrayScan[];
+  warnings: string[];
+  raw: unknown;
+};
+
+export type BambuAmsPullOptions = {
+  timeoutMs?: number;
+  settleMs?: number;
+  requestFullStatus?: boolean;
+};
+
+export type BambuAmsPullResult = {
+  ok: boolean;
+  status: "missing_config" | "received" | "empty" | "failed";
+  scans: BambuAmsTrayScan[];
+  warnings: string[];
+  reports?: unknown[];
   error?: string;
 };
 

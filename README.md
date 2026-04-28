@@ -11,6 +11,7 @@ FilamentBridge is a self-hosted local MVP for turning TigerTag-compatible spool/
 - Optional TigerTag API enrichment with SQLite cache and offline fallback.
 - Rules-based mapping by material, brand, and spool.
 - Bambu P1S local MQTT abstraction with dry-run default.
+- Bambu AMS MQTT pull for parsed tray RFID fields such as tray UUID, tag UID, material type, color, profile id, temperatures, remaining percent, and slot target.
 - Exact outgoing Bambu payload preview for `ams_filament_setting`.
 - SQLite persistence for printers, spools, tag reads, enrichment cache, mapping rules, sync/audit events, and app settings.
 - Parser and mapping tests.
@@ -30,6 +31,8 @@ The MVP defaults to dry-run mode. Experimental MQTT writes require:
 - Experimental writes enabled.
 
 Public community references indicate that newer firmware may restrict filament-setting commands unless the printer is in LAN Only mode with Developer Mode enabled. If writes are unavailable, the bridge still ingests, parses, enriches, maps, previews, exports, and records manual application instructions.
+
+The AMS pull path reads the printer's local MQTT report stream and requests a full status push. It ingests occupied AMS trays as `bambu_ams` tag reads and skips printer writes by default, even when experimental writes are enabled.
 
 ## Local setup
 
@@ -77,6 +80,12 @@ API example:
 ```powershell
 $body = Get-Content .\samples\manual-spool.json -Raw
 Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/tags/ingest -ContentType application/json -Body $body
+```
+
+Bambu AMS pull example:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/bambu/ams -ContentType application/json -Body "{}"
 ```
 
 ## TigerTag parsing assumptions
@@ -127,20 +136,22 @@ Included tests:
 
 - `src/test/tag-parser.test.ts`
 - `src/test/mapping-engine.test.ts`
+- `src/test/bambu-ams-parser.test.ts`
 
 ## Architecture summary
 
 - `src/lib/tag-parser.ts`: accepts structured JSON or TigerTag raw memory and emits normalized spool data.
+- `src/lib/bambu-ams-parser.ts`: translates Bambu AMS MQTT tray reports into normalized structured spool input.
 - `src/lib/tigertag-client.ts`: optional online enrichment with local SQLite cache.
 - `src/lib/mapping-engine.ts`: deterministic rule-based conversion into Bambu-facing filament settings.
-- `src/lib/bambu-client.ts`: dry-run-first Bambu MQTT abstraction and experimental payload sender.
+- `src/lib/bambu-client.ts`: dry-run-first Bambu MQTT abstraction, AMS report puller, and experimental payload sender.
 - `src/lib/sync-orchestrator.ts`: end-to-end ingest, parse, enrich, map, sync/preview workflow.
 - `src/app/api/*`: local HTTP API.
 - `src/components/*`: browser UI for ingest, status, settings, and rule editing.
 
 ## Next extension points
 
-- Add a real NFC source implementing `NfcTagSource`.
+- Add a direct external NFC reader source implementing `NfcTagSource`.
 - Add TigerTag signature verification using the version public key.
 - Add richer TigerTag reference-data lookup for material, brand, diameter, and unit labels.
 - Add export buttons for Bambu Studio profile snippets.

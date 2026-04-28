@@ -1,6 +1,16 @@
 import mqtt, { type MqttClient } from "mqtt";
+import { parseBambuAmsReport } from "./bambu-ams-parser";
 import { logger } from "./logger";
-import type { BambuPrinterConfig, BambuSyncPreview, BambuSyncResult, BambuSyncTarget, FilamentSettings } from "./types";
+import type {
+  BambuAmsPullOptions,
+  BambuAmsPullResult,
+  BambuAmsTrayScan,
+  BambuPrinterConfig,
+  BambuSyncPreview,
+  BambuSyncResult,
+  BambuSyncTarget,
+  FilamentSettings
+} from "./types";
 
 export class BambuClient {
   constructor(private readonly printer: BambuPrinterConfig) {}
@@ -41,6 +51,63 @@ export class BambuClient {
     } catch (error) {
       client.end(true);
       return { ok: false, status: "failed", error: error instanceof Error ? error.message : "Unknown MQTT connection error" };
+    }
+  }
+
+  async pullAmsScans(options: BambuAmsPullOptions = {}): Promise<BambuAmsPullResult> {
+    if (!this.hasConnectionConfig()) {
+      return {
+        ok: false,
+        status: "missing_config",
+        scans: [],
+        warnings: [],
+        error: "Printer IP, serial, or access code is missing."
+      };
+    }
+
+    const client = this.createClient();
+    const reportTopic = `device/${this.printer.serial}/report`;
+    const requestTopic = `device/${this.printer.serial}/request`;
+    const timeoutMs = options.timeoutMs ?? 10000;
+    const settleMs = options.settleMs ?? 750;
+
+    try {
+      await connectClient(client, 6000);
+      await subscribe(client, reportTopic);
+      const reportPromise = collectAmsReports(client, timeoutMs, settleMs);
+
+      if (options.requestFullStatus !== false) {
+        await publish(
+          client,
+          requestTopic,
+          JSON.stringify({
+            pushing: {
+              sequence_id: String(Date.now()).slice(-8),
+              command: "pushall"
+            }
+          })
+        );
+      }
+
+      const collected = await reportPromise;
+      client.end(true);
+      const scans = Array.from(collected.scansBySlot.values());
+      return {
+        ok: scans.length > 0,
+        status: scans.length > 0 ? "received" : "empty",
+        scans,
+        warnings: collected.warnings,
+        reports: collected.reports
+      };
+    } catch (error) {
+      client.end(true);
+      return {
+        ok: false,
+        status: "failed",
+        scans: [],
+        warnings: [],
+        error: error instanceof Error ? error.message : "Unknown MQTT AMS pull error"
+      };
     }
   }
 
@@ -213,6 +280,51 @@ function waitForReport(client: MqttClient, sequenceId: string | undefined, timeo
           client.off("message", onMessage);
           resolve(parsed);
         }
+      } catch {
+        // Ignore non-JSON reports.
+      }
+    }
+
+    client.on("message", onMessage);
+  });
+}
+
+function collectAmsReports(client: MqttClient, timeoutMs: number, settleMs: number) {
+  return new Promise<{
+    scansBySlot: Map<string, BambuAmsTrayScan>;
+    warnings: string[];
+    reports: unknown[];
+  }>((resolve) => {
+    const scansBySlot = new Map<string, BambuAmsTrayScan>();
+    const warnings: string[] = [];
+    const reports: unknown[] = [];
+    let settleTimeout: NodeJS.Timeout | undefined;
+
+    const timeout = setTimeout(done, timeoutMs);
+
+    function done() {
+      clearTimeout(timeout);
+      if (settleTimeout) clearTimeout(settleTimeout);
+      client.off("message", onMessage);
+      resolve({ scansBySlot, warnings, reports });
+    }
+
+    function scheduleSettle() {
+      if (settleTimeout) clearTimeout(settleTimeout);
+      settleTimeout = setTimeout(done, settleMs);
+    }
+
+    function onMessage(_topic: string, payload: Buffer) {
+      try {
+        const parsed = JSON.parse(payload.toString()) as unknown;
+        const ams = parseBambuAmsReport(parsed);
+        if (!ams.scans.length) return;
+        reports.push(ams.raw);
+        warnings.push(...ams.warnings);
+        for (const scan of ams.scans) {
+          scansBySlot.set(`${scan.source}:${scan.amsId}:${scan.trayId}`, scan);
+        }
+        scheduleSettle();
       } catch {
         // Ignore non-JSON reports.
       }

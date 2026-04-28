@@ -15,6 +15,8 @@ type Snapshot = {
 export function StatusPanel({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [busy, setBusy] = useState(false);
+  const [amsBusy, setAmsBusy] = useState(false);
+  const [amsPull, setAmsPull] = useState<unknown>(null);
 
   async function refresh() {
     setBusy(true);
@@ -23,6 +25,21 @@ export function StatusPanel({ initialSnapshot }: { initialSnapshot: Snapshot }) 
       setSnapshot(await response.json());
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function pullAmsScans() {
+    setAmsBusy(true);
+    try {
+      const response = await fetch("/api/bambu/ams", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ syncToPrinter: false })
+      });
+      setAmsPull(await response.json());
+      await refresh();
+    } finally {
+      setAmsBusy(false);
     }
   }
 
@@ -42,16 +59,28 @@ export function StatusPanel({ initialSnapshot }: { initialSnapshot: Snapshot }) 
       <section className="rounded-md border border-line bg-white shadow-soft">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-base font-semibold">Status</h2>
-          <button
-            className="focus-ring inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm hover:bg-panel disabled:opacity-60"
-            onClick={refresh}
-            disabled={busy}
-            type="button"
-            title="Refresh dashboard"
-          >
-            <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              className="focus-ring inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm hover:bg-panel disabled:opacity-60"
+              onClick={pullAmsScans}
+              disabled={amsBusy || !printerReady}
+              type="button"
+              title="Pull latest Bambu AMS RFID tray scans"
+            >
+              <RefreshCw className={`h-4 w-4 ${amsBusy ? "animate-spin" : ""}`} aria-hidden="true" />
+              Pull AMS
+            </button>
+            <button
+              className="focus-ring inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm hover:bg-panel disabled:opacity-60"
+              onClick={refresh}
+              disabled={busy}
+              type="button"
+              title="Refresh dashboard"
+            >
+              <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
+            </button>
+          </div>
         </div>
         <div className="grid gap-3 p-4 md:grid-cols-3">
           <StatusTile label="Printer" ok={printerReady} value={printerReady ? "Configured" : "Needs settings"} />
@@ -61,6 +90,7 @@ export function StatusPanel({ initialSnapshot }: { initialSnapshot: Snapshot }) 
       </section>
 
       <div className="grid gap-5 xl:grid-cols-2">
+        {amsPull ? <JsonCard title="Last AMS pull" value={amsPull} /> : null}
         <JsonCard title="Last tag read" value={lastTag ?? { status: "No tag reads yet" }} />
         <JsonCard title="Last spool" value={lastSpool ?? { status: "No spools yet" }} />
         <JsonCard title="Resolved mapped settings" value={snapshot.latestMapping ?? { status: "No mapping yet" }} />

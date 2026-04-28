@@ -1,2 +1,11 @@
 {"timestamp":"00:00:30.240","source":"Server","level":"LOG","message":""}
 {"timestamp":"00:00:33.389","source":"Server","level":"LOG","message":"○ Compiling /api/tags/recent ..."}
+{"timestamp":"01:57:04.190","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.226","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.241","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.303","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.358","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.359","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.361","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
+{"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}

@@ -1,13 +1,22 @@
 import { BambuClient } from "./bambu-client";
+import { bambuAmsScanToStructuredPayload } from "./bambu-ams-parser";
 import { recordAuditStep } from "./audit";
 import { prisma, fromJson, toJson } from "./db";
 import { logger } from "./logger";
 import { resolveFilamentSettings } from "./mapping-engine";
 import { parseTagPayload } from "./tag-parser";
 import { TigerTagClient } from "./tigertag-client";
-import type { FilamentSettings, MappingResult, MappingRuleInput, SourceType, WorkflowResult } from "./types";
+import type { BambuAmsPullOptions, FilamentSettings, MappingResult, MappingRuleInput, SourceType, WorkflowResult } from "./types";
 
-export async function runTagSyncWorkflow(input: unknown, sourceType: SourceType = "api"): Promise<WorkflowResult> {
+type TagSyncWorkflowOptions = {
+  syncToPrinter?: boolean;
+};
+
+export async function runTagSyncWorkflow(
+  input: unknown,
+  sourceType: SourceType = "api",
+  options: TagSyncWorkflowOptions = {}
+): Promise<WorkflowResult> {
   const rawPayload = toJson(input);
   const tagRead = await prisma.tagRead.create({
     data: {
@@ -112,7 +121,15 @@ export async function runTagSyncWorkflow(input: unknown, sourceType: SourceType 
     dryRun: printer.dryRun,
     experimentalWrites: printer.experimentalWrites
   });
-  const sync = await bambu.sync(mapping.settings, mapping.settings.amsSlotTarget);
+  const sync =
+    options.syncToPrinter === false
+      ? {
+          ok: true,
+          status: "skipped" as const,
+          preview: bambu.preview(mapping.settings, mapping.settings.amsSlotTarget),
+          error: "Printer sync skipped for ingest-only workflow."
+        }
+      : await bambu.sync(mapping.settings, mapping.settings.amsSlotTarget);
   await recordAuditStep({
     mode: "sync",
     status: sync.status,
@@ -137,6 +154,66 @@ export async function runTagSyncWorkflow(input: unknown, sourceType: SourceType 
     enrichment,
     mapping,
     sync
+  };
+}
+
+export async function pullAndIngestBambuAmsScans(options: BambuAmsPullOptions & TagSyncWorkflowOptions = {}) {
+  const printer = await getOrCreateDefaultPrinter();
+  const bambu = new BambuClient({
+    id: printer.id,
+    name: printer.name,
+    ipAddress: printer.ipAddress,
+    serial: printer.serial,
+    accessCode: printer.accessCode,
+    port: printer.port,
+    username: printer.username,
+    dryRun: printer.dryRun,
+    experimentalWrites: printer.experimentalWrites
+  });
+
+  const pull = await bambu.pullAmsScans(options);
+  if (!pull.ok) {
+    await recordAuditStep({
+      mode: "bambu_ams_pull",
+      status: pull.status,
+      printerId: printer.id,
+      responsePayload: pull,
+      error: pull.error
+    });
+    return { ok: false, pull, ingested: [] };
+  }
+
+  const ingested = [];
+  for (const scan of pull.scans) {
+    const payload = bambuAmsScanToStructuredPayload(scan);
+    if (!payload) continue;
+    const result = await runTagSyncWorkflow(payload, "bambu_ams", {
+      syncToPrinter: options.syncToPrinter ?? false
+    });
+    ingested.push({
+      amsId: scan.amsId,
+      trayId: scan.trayId,
+      trayUuid: scan.trayUuid,
+      tagUid: scan.tagUid,
+      tagReadId: result.tagReadId,
+      spoolId: result.spoolId,
+      parsed: result.parsed,
+      mapping: result.mapping,
+      sync: result.sync
+    });
+  }
+
+  await recordAuditStep({
+    mode: "bambu_ams_pull",
+    status: ingested.length ? "success" : "empty",
+    printerId: printer.id,
+    responsePayload: { pull, ingestedCount: ingested.length }
+  });
+
+  return {
+    ok: true,
+    pull,
+    ingested
   };
 }
 
