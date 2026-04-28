@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Printer {
+  id                 String      @id @default(cuid())
+  name               String
+  ipAddress          String?
+  serial             String?
+  accessCode         String?
+  port               Int         @default(8883)
+  username           String      @default("bblp")
+  dryRun             Boolean     @default(true)
+  experimentalWrites Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  syncEvents         SyncEvent[]
+}
+
+model Spool {
+  id            String      @id @default(cuid())
+  externalKey   String      @unique
+  uid           String?
+  tagId         String?
+  productId     String?
+  materialId    Int?
+  materialType  String?
+  brand         String?
+  productName   String?
+  color         String?
+  sku           String?
+  ean           String?
+  parsedData    String
+  latestMapping String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  tagReads      TagRead[]
+  syncEvents    SyncEvent[]
+
+  @@index([uid])
+  @@index([tagId])
+  @@index([productId])
+  @@index([materialType])
+  @@index([brand])
+}
+
+model TagRead {
+  id            String      @id @default(cuid())
+  sourceType    String
+  rawPayload    String
+  parsedPayload String?
+  status        String
+  error         String?
+  spoolId       String?
+  createdAt     DateTime    @default(now())
+  spool         Spool?      @relation(fields: [spoolId], references: [id])
+  syncEvents    SyncEvent[]
+
+  @@index([sourceType])
+  @@index([createdAt])
+}
+
+model EnrichedMaterial {
+  id         String   @id @default(cuid())
+  cacheKey   String   @unique
+  productId  String?
+  materialId Int?
+  uid        String?
+  data       String
+  sourceUrl  String?
+  fetchedAt  DateTime @default(now())
+  expiresAt  DateTime?
+
+  @@index([productId])
+  @@index([materialId])
+}
+
+model MappingRule {
+  id           String   @id @default(cuid())
+  scope        String
+  matcher      String
+  priority     Int      @default(100)
+  enabled      Boolean  @default(true)
+  settingsJson String
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([scope, matcher])
+  @@index([enabled])
+}
+
+model SyncEvent {
+  id              String   @id @default(cuid())
+  printerId       String?
+  spoolId         String?
+  tagReadId       String?
+  mode            String
+  status          String
+  requestPayload  String?
+  responsePayload String?
+  error           String?
+  createdAt       DateTime @default(now())
+  printer         Printer? @relation(fields: [printerId], references: [id])
+  spool           Spool?   @relation(fields: [spoolId], references: [id])
+  tagRead         TagRead? @relation(fields: [tagReadId], references: [id])
+
+  @@index([mode])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

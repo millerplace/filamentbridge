@@ -1,0 +1,19 @@
+services:
+  filamentbridge:
+    build: .
+    container_name: filamentbridge
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/filamentbridge.db"
+      TIGERTAG_API_BASE_URL: "${TIGERTAG_API_BASE_URL:-https://api.tigertag.io}"
+      BAMBU_DRY_RUN: "${BAMBU_DRY_RUN:-true}"
+      BAMBU_EXPERIMENTAL_WRITES: "${BAMBU_EXPERIMENTAL_WRITES:-false}"
+      BAMBU_MQTT_PORT: "${BAMBU_MQTT_PORT:-8883}"
+      BAMBU_MQTT_USERNAME: "${BAMBU_MQTT_USERNAME:-bblp}"
+    volumes:
+      - filamentbridge-data:/app/data
+
+volumes:
+  filamentbridge-data:

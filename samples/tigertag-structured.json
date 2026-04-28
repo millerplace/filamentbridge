@@ -1,0 +1,21 @@
+{
+  "sourceType": "mock",
+  "payload": {
+    "uid": "04AABBCCDDEE1122",
+    "tagId": "6C223431",
+    "productId": "12345678",
+    "materialId": 5733,
+    "materialType": "ABS",
+    "brand": "R3D",
+    "productName": "Coffee Color ABS",
+    "color": "#541D09FF",
+    "sku": "R3DF1EA013",
+    "ean": "6974868565855",
+    "nozzleTemperature": { "min": 240, "max": 280 },
+    "bedTemperature": { "min": 90, "max": 100 },
+    "drying": { "temperatureC": 70, "timeHours": 8 },
+    "customFields": {
+      "bambuID": "GFB99"
+    }
+  }
+}

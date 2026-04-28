@@ -1,0 +1,16 @@
+{
+  "sourceType": "manual_form",
+  "payload": {
+    "materialType": "PLA",
+    "brand": "Generic",
+    "productName": "Manual PLA Test Spool",
+    "color": "#1F9D74FF",
+    "nozzleTemperatureMin": 195,
+    "nozzleTemperatureMax": 220,
+    "bedTemperatureMin": 50,
+    "bedTemperatureMax": 60,
+    "dryTemp": 45,
+    "dryTime": 4,
+    "sku": "MANUAL-PLA-001"
+  }
+}

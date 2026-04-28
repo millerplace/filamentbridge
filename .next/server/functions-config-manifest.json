@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/mappings": {},
+    "/api/printers": {},
+    "/api/settings": {},
+    "/api/sync": {},
+    "/api/tags/ingest": {},
+    "/api/tags/recent": {}
+  }
+}
