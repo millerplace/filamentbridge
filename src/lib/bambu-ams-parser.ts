@@ -179,6 +179,7 @@ function readCleanString(value: unknown): string | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
   const clean = String(value).trim();
   if (!clean || clean === "0" || clean.toLowerCase() === "null" || clean.toLowerCase() === "unknown") return undefined;
+  if (/^0+$/.test(clean)) return undefined;
   return clean;
 }
 

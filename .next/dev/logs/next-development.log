@@ -1,19 +1,9 @@
-{"timestamp":"00:00:30.240","source":"Server","level":"LOG","message":""}
-{"timestamp":"00:00:33.389","source":"Server","level":"LOG","message":"○ Compiling /api/tags/recent ..."}
-{"timestamp":"01:57:04.190","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.226","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.241","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.303","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.358","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.359","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.361","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"01:57:04.362","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: UNKNOWN: unknown error, watch"}
-{"timestamp":"20:14:19.532","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
-{"timestamp":"20:14:19.533","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
-{"timestamp":"20:14:19.534","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
-{"timestamp":"20:14:19.536","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
-{"timestamp":"20:14:19.537","source":"Server","level":"ERROR","message":"Watchpack Error (watcher): Error: ECONNRESET: connection reset by peer, watch"}
-{"timestamp":"20:14:27.394","source":"Server","level":"ERROR","message":"Error: UNKNOWN: unknown error, write"}
-{"timestamp":"20:14:27.396","source":"Server","level":"ERROR","message":"⨯ \"uncaughtException:\" Error: UNKNOWN: unknown error, write"}
-{"timestamp":"20:14:27.397","source":"Server","level":"ERROR","message":"⨯ \"uncaughtException: \" Error: UNKNOWN: unknown error, write"}
+{"timestamp":"00:00:07.888","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:13.551","source":"Server","level":"LOG","message":"○ Compiling / ..."}
+{"timestamp":"00:30:21.998","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:39:33.271","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:39:59.791","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:40:14.145","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:46:09.663","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"01:19:04.921","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"01:28:40.511","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}

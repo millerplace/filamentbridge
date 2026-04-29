@@ -130,6 +130,10 @@ Example settings JSON:
 
 ```powershell
 npm.cmd test
+npm.cmd run test:watch
+npm.cmd run test:coverage
+npm.cmd run typecheck
+npm.cmd run check
 ```
 
 Included tests:
@@ -137,6 +141,12 @@ Included tests:
 - `src/test/tag-parser.test.ts`
 - `src/test/mapping-engine.test.ts`
 - `src/test/bambu-ams-parser.test.ts`
+- `src/test/bambu-client.test.ts`
+- `src/test/api-routes.test.ts`
+
+Use `npm.cmd run check` as the quick iteration gate before changing behavior. It runs TypeScript checking and the unit suite. Use `npm.cmd run test:watch` while iterating on one module, and `npm.cmd run test:coverage` when deciding what to harden next.
+
+The typecheck script uses `tsconfig.typecheck.json` so stale generated `.next` files do not make local unit-test iteration noisy. `next build` still performs Next's app-route/page validation as part of the production build.
 
 ## Architecture summary
 

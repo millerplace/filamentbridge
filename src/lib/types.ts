@@ -164,6 +164,7 @@ export type BambuAmsParseResult = {
 };
 
 export type BambuAmsPullOptions = {
+  connectTimeoutMs?: number;
   timeoutMs?: number;
   settleMs?: number;
   requestFullStatus?: boolean;
@@ -174,6 +175,7 @@ export type BambuAmsPullResult = {
   status: "missing_config" | "received" | "empty" | "failed";
   scans: BambuAmsTrayScan[];
   warnings: string[];
+  diagnostics?: string[];
   reports?: unknown[];
   error?: string;
 };

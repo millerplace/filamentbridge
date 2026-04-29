@@ -50,4 +50,56 @@ describe("resolveFilamentSettings", () => {
     expect(result.settings.maxVolumetricSpeed).toBe(11);
     expect(result.appliedRules).toEqual(["default:PLA", "brand:eSUN", "manual:overrides"]);
   });
+
+  it("applies enabled spool rules and ignores disabled rules", () => {
+    const result = resolveFilamentSettings(
+      parsedPla,
+      { status: "skipped" },
+      [
+        {
+          scope: "spool",
+          matcher: "uid:test",
+          priority: 50,
+          enabled: false,
+          settings: {
+            maxVolumetricSpeed: 3,
+            notes: ["disabled"]
+          }
+        },
+        {
+          scope: "spool",
+          matcher: "test",
+          priority: 60,
+          enabled: true,
+          settings: {
+            bambuProfileId: "CUSTOM01",
+            maxVolumetricSpeed: 9,
+            notes: ["trusted spool override"]
+          }
+        }
+      ]
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.settings.bambuProfileId).toBe("CUSTOM01");
+    expect(result.settings.maxVolumetricSpeed).toBe(9);
+    expect(result.settings.notes).toEqual(["trusted spool override"]);
+    expect(result.appliedRules).toEqual(["default:PLA", "spool:test"]);
+  });
+
+  it("reports validation errors for unsafe printer settings", () => {
+    const result = resolveFilamentSettings(parsedPla, { status: "skipped" }, [], {
+      nozzleTemperature: { min: 310, max: 305 },
+      bedTemperature: { max: 130 },
+      maxVolumetricSpeed: -1
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.validationErrors).toEqual([
+      "Nozzle minimum temperature is greater than maximum temperature.",
+      "Nozzle temperature exceeds the P1S hotend limit of 300 C.",
+      "Bed temperature exceeds conservative P1S limits.",
+      "Max volumetric speed cannot be negative."
+    ]);
+  });
 });

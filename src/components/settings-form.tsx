@@ -50,14 +50,17 @@ export function SettingsForm({ initialPrinter }: { initialPrinter: Printer }) {
         <h2 className="text-base font-semibold">Bambu P1S connection</h2>
       </div>
       <div className="space-y-4 p-4">
+        <div className="rounded-md border border-line bg-panel p-3 text-sm text-slate-700">
+          FilamentBridge connects from this app server directly to the printer's local MQTT endpoint. The Bambu printer is the MQTT server; no separate broker is required.
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Name" value={printer.name ?? ""} onChange={(value) => setPrinter({ ...printer, name: value })} />
           <TextField label="Printer IP" value={printer.ipAddress ?? ""} onChange={(value) => setPrinter({ ...printer, ipAddress: value })} />
           <TextField label="Serial" value={printer.serial ?? ""} onChange={(value) => setPrinter({ ...printer, serial: value })} />
-          <TextField label="MQTT username" value={printer.username ?? "bblp"} onChange={(value) => setPrinter({ ...printer, username: value })} />
-          <TextField label="MQTT port" value={String(printer.port ?? 8883)} onChange={(value) => setPrinter({ ...printer, port: Number(value) })} />
+          <TextField label="Printer MQTT username" value={printer.username ?? "bblp"} onChange={(value) => setPrinter({ ...printer, username: value })} />
+          <TextField label="Printer MQTT port" value={String(printer.port ?? 8883)} onChange={(value) => setPrinter({ ...printer, port: Number(value) })} />
           <TextField
-            label={printer.accessCodeConfigured ? "LAN access code replacement" : "LAN access code"}
+            label={printer.accessCodeConfigured ? "Bambu LAN access code replacement" : "Bambu LAN access code"}
             value={printer.accessCode}
             onChange={(value) => setPrinter({ ...printer, accessCode: value })}
             type="password"
@@ -106,14 +109,57 @@ export function SettingsForm({ initialPrinter }: { initialPrinter: Printer }) {
 
         {message ? <div className="rounded-md border border-line bg-panel p-3 text-sm text-cobalt">{message}</div> : null}
         {status ? (
-          <div className="rounded-md border border-line bg-panel p-3">
-            <div className="mb-2 text-sm font-medium">Connection status</div>
-            <pre className="text-xs">{JSON.stringify(status, null, 2)}</pre>
-          </div>
+          <ConnectionStatus value={status} />
         ) : null}
       </div>
     </section>
   );
+}
+
+function ConnectionStatus({ value }: { value: unknown }) {
+  const status = getRecord(getRecord(value)?.status);
+  const printer = getRecord(getRecord(value)?.printer);
+  const ok = Boolean(status?.ok);
+  const diagnostics = Array.isArray(status?.diagnostics) ? status.diagnostics : [];
+  return (
+    <div className="rounded-md border border-line bg-panel p-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">Connection status</span>
+        <span className={`rounded-md px-2 py-1 text-xs font-medium ${ok ? "bg-emerald-50 text-mint" : "bg-amber-50 text-ember"}`}>
+          {String(status?.status ?? "unknown")}
+        </span>
+      </div>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+        <SummaryItem label="Printer" value={printer?.name} />
+        <SummaryItem label="Address" value={printer?.ipAddress} />
+        <SummaryItem label="Serial" value={printer?.serial} />
+        <SummaryItem label="Port" value={printer?.port} />
+        <SummaryItem label="Access code" value={printer?.accessCodeConfigured ? "Configured" : "Missing"} />
+        <SummaryItem label="Error" value={status?.error} />
+      </dl>
+      {diagnostics.length ? (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
+          {diagnostics.map((item) => (
+            <li key={String(item)}>{String(item)}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function SummaryItem({ label, value }: { label: string; value: unknown }) {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs uppercase text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words font-medium text-ink">{String(value)}</dd>
+    </div>
+  );
+}
+
+function getRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 }
 
 function TextField({

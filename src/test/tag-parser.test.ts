@@ -46,4 +46,40 @@ describe("parseTagPayload", () => {
     expect(result.data.drying).toEqual({ temperatureC: 70, timeHours: 8 });
     expect(result.data.weight).toEqual({ value: 1000, unitId: 1, unit: "g" });
   });
+
+  it("normalizes structured JSON payloads from strings", () => {
+    const result = parseTagPayload(
+      JSON.stringify({
+        uid: " spool-001 ",
+        product_id: "ab-cd-1234",
+        material: "PLA Basic",
+        brand: "Bambu Lab",
+        name: "Matte blue",
+        color: "336699",
+        nozzle_temp_min: "190",
+        nozzle_temp_max: "220",
+        metadata: {
+          bambuID: "GFL99"
+        }
+      })
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.format).toBe("structured_json");
+    expect(result.uniqueKey).toBe("uid:spool-001");
+    expect(result.data.productId).toBe("ABCD1234");
+    expect(result.data.materialType).toBe("PLA");
+    expect(result.data.color).toBe("#336699FF");
+    expect(result.data.nozzleTemperature).toEqual({ min: 190, max: 220 });
+    expect(result.data.printerProfileRefs).toEqual({ bambu: "GFL99" });
+  });
+
+  it("returns an unknown parse result for unsupported payloads", () => {
+    const result = parseTagPayload(42);
+
+    expect(result.ok).toBe(false);
+    expect(result.format).toBe("unknown");
+    expect(result.error).toBe("Unsupported tag payload");
+    expect(result.warnings).toContain("Payload was not recognized as JSON or TigerTag memory data.");
+  });
 });

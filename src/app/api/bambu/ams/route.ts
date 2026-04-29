@@ -8,6 +8,7 @@ export async function POST(request: Request) {
   try {
     const body = await readOptionalJson(request);
     const result = await pullAndIngestBambuAmsScans({
+      connectTimeoutMs: body.connectTimeoutMs ? Number(body.connectTimeoutMs) : undefined,
       timeoutMs: body.timeoutMs ? Number(body.timeoutMs) : undefined,
       settleMs: body.settleMs ? Number(body.settleMs) : undefined,
       requestFullStatus: readOptionalBoolean(body.requestFullStatus),

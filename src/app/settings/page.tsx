@@ -10,7 +10,7 @@ export default async function SettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-normal text-ink">Settings</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Store local printer connection details and keep experimental writes opt-in.
+          Store local printer connection details. FilamentBridge connects directly to the printer's LAN MQTT endpoint.
         </p>
       </div>
       <SettingsForm initialPrinter={snapshot.printer} />
