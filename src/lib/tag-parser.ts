@@ -24,12 +24,21 @@ const knownTypeIds: Record<number, string> = {
 
 type RecordLike = Record<string, unknown>;
 
+type MemoryExtractionResult =
+  | { kind: "none" }
+  | { kind: "valid"; bytes: Uint8Array }
+  | { kind: "invalid"; error: string };
+
 export function parseTagPayload(input: unknown): ParsedTagResult {
   const raw = normalizeStringJson(input);
   const memory = extractMemoryBytes(raw);
 
-  if (memory) {
-    return parseTigerTagMemory(raw, memory);
+  if (memory.kind === "invalid") {
+    return invalidParseResult(raw, memory.error);
+  }
+
+  if (memory.kind === "valid") {
+    return parseTigerTagMemory(raw, memory.bytes);
   }
 
   if (isRecord(raw)) {
@@ -47,13 +56,25 @@ export function parseTagPayload(input: unknown): ParsedTagResult {
   };
 }
 
+function invalidParseResult(raw: unknown, error: string): ParsedTagResult {
+  return {
+    ok: false,
+    format: "unknown",
+    raw,
+    data: { customFields: {} },
+    uniqueKey: `invalid:${Date.now()}`,
+    warnings: [error],
+    error
+  };
+}
+
 function parseTigerTagMemory(raw: unknown, memory: Uint8Array): ParsedTagResult {
   const warnings: string[] = [];
-  if (memory.length < TIGERTAG_MEMORY_BYTES) {
-    warnings.push(`TigerTag memory should be ${TIGERTAG_MEMORY_BYTES} bytes; received ${memory.length}.`);
+  if (memory.length > TIGERTAG_MEMORY_BYTES) {
+    warnings.push(`TigerTag memory should be ${TIGERTAG_MEMORY_BYTES} bytes; received ${memory.length}. Using the first ${TIGERTAG_MEMORY_BYTES} bytes.`);
   }
 
-  const bytes = memory.length >= TIGERTAG_MEMORY_BYTES ? memory.slice(0, TIGERTAG_MEMORY_BYTES) : padMemory(memory);
+  const bytes = memory.slice(0, TIGERTAG_MEMORY_BYTES);
   const rawRecord = isRecord(raw) ? raw : {};
   const tigerTagVersionId = readUInt32LE(bytes, 0);
   const productId = bytesToHex(bytes.slice(4, 8));
@@ -240,41 +261,69 @@ function normalizeStringJson(input: unknown): unknown {
   }
 }
 
-function extractMemoryBytes(input: unknown): Uint8Array | null {
+function extractMemoryBytes(input: unknown): MemoryExtractionResult {
   if (typeof input === "string") return decodeMemoryString(input);
-  if (!isRecord(input)) return null;
-  if (Array.isArray(input.memoryBytes)) return Uint8Array.from(input.memoryBytes.map((value) => Number(value) & 0xff));
-  if (typeof input.memoryHex === "string") return decodeHex(input.memoryHex);
-  if (typeof input.memoryBase64 === "string") return Uint8Array.from(Buffer.from(input.memoryBase64, "base64"));
+  if (!isRecord(input)) return { kind: "none" };
+
+  if (Array.isArray(input.memoryBytes)) {
+    const invalid = input.memoryBytes.find((value) => !Number.isInteger(value) || Number(value) < 0 || Number(value) > 255);
+    if (invalid !== undefined) return { kind: "invalid", error: "memoryBytes must contain only integer byte values from 0 through 255." };
+    return validateMemoryLength(Uint8Array.from(input.memoryBytes.map((value) => Number(value))), "memoryBytes");
+  }
+
+  if (typeof input.memoryHex === "string") return decodeHexStrict(input.memoryHex, "memoryHex");
+  if (typeof input.memoryBase64 === "string") return decodeBase64Strict(input.memoryBase64, "memoryBase64", true);
   if (typeof input.payload === "string") return decodeMemoryString(input.payload);
   if (isRecord(input.payload)) return extractMemoryBytes(input.payload);
-  return null;
+  return { kind: "none" };
 }
 
-function decodeMemoryString(value: string): Uint8Array | null {
+function decodeMemoryString(value: string): MemoryExtractionResult {
   const trimmed = value.trim();
+  if (!trimmed) return { kind: "none" };
+
   const hex = trimmed.replace(/^0x/i, "").replace(/[\s:_-]/g, "");
-  if (/^[0-9a-fA-F]+$/.test(hex) && hex.length >= 16 && hex.length % 2 === 0) {
-    return decodeHex(hex);
-  }
-  try {
-    const decoded = Buffer.from(trimmed, "base64");
-    return decoded.length ? Uint8Array.from(decoded) : null;
-  } catch {
-    return null;
-  }
+  const looksLikeHex = /^0x/i.test(trimmed) || (/^[0-9a-fA-F\s:_-]+$/.test(trimmed) && hex.length >= TIGERTAG_MEMORY_BYTES * 2);
+  if (looksLikeHex) return decodeHexStrict(trimmed, "memory string");
+
+  return decodeBase64Strict(trimmed, "memory string", false);
 }
 
-function decodeHex(hexInput: string): Uint8Array {
+function decodeHexStrict(hexInput: string, label: string): MemoryExtractionResult {
   const hex = hexInput.replace(/^0x/i, "").replace(/[\s:_-]/g, "");
-  return Uint8Array.from(Buffer.from(hex, "hex"));
+  if (!hex) return { kind: "invalid", error: `${label} is empty.` };
+  if (!/^[0-9a-fA-F]+$/.test(hex)) return { kind: "invalid", error: `${label} must contain only hexadecimal characters.` };
+  if (hex.length % 2 !== 0) return { kind: "invalid", error: `${label} must contain an even number of hexadecimal characters.` };
+  return validateMemoryLength(Uint8Array.from(Buffer.from(hex, "hex")), label);
 }
 
-function padMemory(memory: Uint8Array): Uint8Array {
-  const padded = new Uint8Array(TIGERTAG_MEMORY_BYTES);
-  padded.set(memory);
-  return padded;
+function decodeBase64Strict(value: string, label: string, explicit: boolean): MemoryExtractionResult {
+  const compact = value.replace(/\s/g, "");
+  if (!compact) return explicit ? { kind: "invalid", error: `${label} is empty.` } : { kind: "none" };
+  if (compact.length < 24) return explicit ? { kind: "invalid", error: `${label} is too short to contain TigerTag memory.` } : { kind: "none" };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+    return explicit ? { kind: "invalid", error: `${label} must be valid base64.` } : { kind: "none" };
+  }
+  const padded = compact.padEnd(Math.ceil(compact.length / 4) * 4, "=");
+  if (padded.length % 4 !== 0) return explicit ? { kind: "invalid", error: `${label} must be valid base64.` } : { kind: "none" };
+
+  const decoded = Buffer.from(padded, "base64");
+  const normalizedInput = compact.replace(/=+$/g, "");
+  const normalizedRoundTrip = decoded.toString("base64").replace(/=+$/g, "");
+  if (!decoded.length || normalizedInput !== normalizedRoundTrip) {
+    return explicit ? { kind: "invalid", error: `${label} must be valid base64.` } : { kind: "none" };
+  }
+
+  return validateMemoryLength(Uint8Array.from(decoded), label);
 }
+
+function validateMemoryLength(bytes: Uint8Array, label: string): MemoryExtractionResult {
+  if (bytes.length < TIGERTAG_MEMORY_BYTES) {
+    return { kind: "invalid", error: `${label} must contain at least ${TIGERTAG_MEMORY_BYTES} bytes; received ${bytes.length}.` };
+  }
+  return { kind: "valid", bytes };
+}
+
 
 function readUInt16LE(bytes: Uint8Array, offset: number): number {
   return bytes[offset] + (bytes[offset + 1] << 8);

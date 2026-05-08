@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseSchema, printerUpdateSchema, readJsonBody, responseForError } from "@/lib/api-validation";
 import { BambuClient } from "@/lib/bambu-client";
 import { prisma } from "@/lib/db";
 import { getOrCreateDefaultPrinter } from "@/lib/sync-orchestrator";
@@ -31,25 +32,30 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const existing = await getOrCreateDefaultPrinter();
-  const printer = await prisma.printer.update({
-    where: { id: existing.id },
-    data: {
-      name: String(body.name ?? existing.name),
-      ipAddress: body.ipAddress ? String(body.ipAddress) : null,
-      serial: body.serial ? String(body.serial) : null,
-      accessCode: body.accessCode === undefined ? existing.accessCode : body.accessCode ? String(body.accessCode) : null,
-      port: Number(body.port ?? existing.port),
-      username: String(body.username ?? existing.username),
-      dryRun: Boolean(body.dryRun),
-      experimentalWrites: Boolean(body.experimentalWrites)
-    }
-  });
+  try {
+    const body = parseSchema(printerUpdateSchema, await readJsonBody(request));
+    const existing = await getOrCreateDefaultPrinter();
+    const printer = await prisma.printer.update({
+      where: { id: existing.id },
+      data: {
+        name: body.name ?? existing.name,
+        ipAddress: body.ipAddress === undefined ? existing.ipAddress : body.ipAddress,
+        serial: body.serial === undefined ? existing.serial : body.serial,
+        accessCode: body.accessCode === undefined ? existing.accessCode : body.accessCode,
+        port: body.port ?? existing.port,
+        username: body.username ?? existing.username,
+        dryRun: body.dryRun ?? existing.dryRun,
+        experimentalWrites: body.experimentalWrites ?? existing.experimentalWrites
+      }
+    });
 
-  return NextResponse.json({
-    ...printer,
-    accessCode: null,
-    accessCodeConfigured: Boolean(printer.accessCode)
-  });
+    return NextResponse.json({
+      ...printer,
+      accessCode: null,
+      accessCodeConfigured: Boolean(printer.accessCode)
+    });
+  } catch (error) {
+    const { body, status } = responseForError(error, "Failed to save printer settings.");
+    return NextResponse.json(body, { status });
+  }
 }

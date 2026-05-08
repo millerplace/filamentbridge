@@ -3,3 +3,10 @@ node_modules
 .next
 coverage
 *.tsbuildinfo
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+.DS_Store
+npm-debug.log*

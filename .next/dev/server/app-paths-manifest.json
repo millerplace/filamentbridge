@@ -1,7 +1,0 @@
-{
-  "/api/bambu/ams/route": "app/api/bambu/ams/route.js",
-  "/api/tags/recent/route": "app/api/tags/recent/route.js",
-  "/page": "app/page.js",
-  "/settings/page": "app/settings/page.js",
-  "/mappings/page": "app/mappings/page.js"
-}

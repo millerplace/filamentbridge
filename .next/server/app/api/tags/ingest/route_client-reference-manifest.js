@@ -1,1 +1,0 @@
-globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/api/tags/ingest/route"]={"moduleLoading":{"prefix":"/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"V:\\filamentbridge\\src\\app\\api\\tags\\ingest\\route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};

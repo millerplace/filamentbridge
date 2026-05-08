@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseSettingsRequest, readJsonBody, responseForError } from "@/lib/api-validation";
 import { prisma } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -9,17 +10,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const entries = Object.entries(body.settings ?? body);
-  const results = [];
-  for (const [key, value] of entries) {
-    results.push(
-      await prisma.appSetting.upsert({
-        where: { key },
-        create: { key, value: JSON.stringify(value) },
-        update: { value: JSON.stringify(value) }
-      })
-    );
+  try {
+    const settings = parseSettingsRequest(await readJsonBody(request));
+    const results = [];
+    for (const [key, value] of Object.entries(settings)) {
+      results.push(
+        await prisma.appSetting.upsert({
+          where: { key },
+          create: { key, value: JSON.stringify(value) },
+          update: { value: JSON.stringify(value) }
+        })
+      );
+    }
+    return NextResponse.json(results);
+  } catch (error) {
+    const { body, status } = responseForError(error, "Failed to save settings.");
+    return NextResponse.json(body, { status });
   }
-  return NextResponse.json(results);
 }

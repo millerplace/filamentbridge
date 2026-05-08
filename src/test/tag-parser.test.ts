@@ -47,6 +47,17 @@ describe("parseTagPayload", () => {
     expect(result.data.weight).toEqual({ value: 1000, unitId: 1, unit: "g" });
   });
 
+  it("parses explicit base64 TigerTag memory payloads", () => {
+    const result = parseTagPayload({
+      memoryBase64: Buffer.from(sampleTigerTagMemoryHex(), "hex").toString("base64"),
+      materialType: "ABS"
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.format).toBe("tigertag_memory");
+    expect(result.data.productId).toBe("12345678");
+  });
+
   it("normalizes structured JSON payloads from strings", () => {
     const result = parseTagPayload(
       JSON.stringify({
@@ -72,6 +83,33 @@ describe("parseTagPayload", () => {
     expect(result.data.color).toBe("#336699FF");
     expect(result.data.nozzleTemperature).toEqual({ min: 190, max: 220 });
     expect(result.data.printerProfileRefs).toEqual({ bambu: "GFL99" });
+  });
+
+  it("rejects truncated TigerTag memory instead of padding it", () => {
+    const result = parseTagPayload({
+      memoryHex: "00".repeat(16)
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.format).toBe("unknown");
+    expect(result.error).toContain("at least 144 bytes");
+  });
+
+  it("rejects malformed explicit memory fields", () => {
+    const result = parseTagPayload({
+      memoryHex: "123XYZ"
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("hexadecimal");
+  });
+
+  it("does not treat arbitrary text strings as memory data", () => {
+    const result = parseTagPayload("not a tag payload");
+
+    expect(result.ok).toBe(false);
+    expect(result.format).toBe("unknown");
+    expect(result.error).toBe("Unsupported tag payload");
   });
 
   it("returns an unknown parse result for unsupported payloads", () => {
