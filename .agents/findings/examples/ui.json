@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "id": "finding-ui-001",
+  "title": "Checkout error banner is not announced to screen readers",
+  "category": "ui",
+  "severity": "medium",
+  "priority": "p2",
+  "confidence": "high",
+  "approval_tier": "human",
+  "automation": {
+    "eligible": true,
+    "reason": "Accessible error-state markup can be implemented with focused UI and accessibility checks."
+  },
+  "affected_files": [
+    {
+      "path": "src/ui/checkout/ErrorBanner.tsx",
+      "lines": "14-28",
+      "symbol": "ErrorBanner"
+    }
+  ],
+  "evidence": [
+    {
+      "type": "ui",
+      "summary": "The visible checkout error uses a generic div without alert semantics or live-region attributes.",
+      "location": "src/ui/checkout/ErrorBanner.tsx:18",
+      "snippet": "<div className=\"error-banner\">{message}</div>"
+    }
+  ],
+  "reproduction": {
+    "steps": [
+      "Start checkout with a screen reader or accessibility tree inspector.",
+      "Submit payment details that trigger a validation error.",
+      "Observe whether the error is announced without moving focus manually."
+    ],
+    "expected": "The error announcement is exposed through an alert or assertive live region.",
+    "actual": "The error is visible but is not announced to assistive technology."
+  },
+  "suggested_fix": "Render the banner with alert semantics and add a UI/accessibility regression check for the validation-error state.",
+  "source": {
+    "kind": "agent",
+    "name": "ui-reviewer",
+    "run_url": null
+  },
+  "timestamps": {
+    "created_at": "2026-05-11T00:00:00Z",
+    "updated_at": "2026-05-11T00:00:00Z"
+  },
+  "redaction_notes": "Example data only."
+}

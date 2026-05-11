@@ -1,0 +1,88 @@
+name: Agentic Findings to Issues
+
+on:
+  workflow_dispatch:
+    inputs:
+      finding_path:
+        description: Repository-relative path to a finding JSON file
+        required: true
+        default: .agents/findings/examples/logic.json
+      dry_run:
+        description: Validate and render issue metadata without creating an issue
+        required: true
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: agentic-findings-${{ github.repository }}-${{ github.ref }}-${{ inputs.finding_path }}
+  cancel-in-progress: false
+
+jobs:
+  finding-to-issue:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate finding
+        env:
+          FINDING_PATH: ${{ inputs.finding_path }}
+        run: python3 .github/agentic/scripts/validate_findings.py "$FINDING_PATH"
+
+      - name: Render issue metadata
+        env:
+          FINDING_PATH: ${{ inputs.finding_path }}
+        run: >-
+          python3 .github/agentic/scripts/finding_to_issue.py --dry-run
+          --output-file "$RUNNER_TEMP/agentic-issue.json"
+          "$FINDING_PATH"
+
+      - name: Summarize dry-run metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          metadata = json.loads(Path(os.environ["RUNNER_TEMP"], "agentic-issue.json").read_text(encoding="utf-8"))
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary_path.open("a", encoding="utf-8") as summary:
+              summary.write("## Agentic finding metadata\n\n")
+              summary.write(f"Title: {metadata['title']}\n\n")
+              summary.write(f"Fingerprint: {metadata['fingerprint']}\n\n")
+              summary.write("Labels: " + ", ".join(metadata["labels"]) + "\n")
+          PY
+
+      - name: Create or reuse issue
+        if: ${{ inputs.dry_run == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          metadata = json.loads(Path(os.environ["RUNNER_TEMP"], "agentic-issue.json").read_text(encoding="utf-8"))
+          Path(os.environ["RUNNER_TEMP"], "agentic-issue-body.md").write_text(metadata["body"], encoding="utf-8")
+          Path(os.environ["RUNNER_TEMP"], "agentic-labels.txt").write_text(",".join(metadata["labels"]), encoding="utf-8")
+          Path(os.environ["RUNNER_TEMP"], "agentic-title.txt").write_text(metadata["title"], encoding="utf-8")
+          Path(os.environ["RUNNER_TEMP"], "agentic-fingerprint.txt").write_text(metadata["fingerprint"], encoding="utf-8")
+          PY
+          title=$(python3 -c 'import os, pathlib; print(pathlib.Path(os.environ["RUNNER_TEMP"], "agentic-title.txt").read_text(encoding="utf-8"), end="")')
+          labels=$(python3 -c 'import os, pathlib; print(pathlib.Path(os.environ["RUNNER_TEMP"], "agentic-labels.txt").read_text(encoding="utf-8"), end="")')
+          fingerprint=$(python3 -c 'import os, pathlib; print(pathlib.Path(os.environ["RUNNER_TEMP"], "agentic-fingerprint.txt").read_text(encoding="utf-8"), end="")')
+          existing_url=$(gh issue list --state open --label agentic --search "$fingerprint" --json url --jq '.[0].url // ""')
+          if [ -n "$existing_url" ]; then
+            echo "Existing issue: $existing_url"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/agentic-issue-body.md" --label "$labels"
+          fi

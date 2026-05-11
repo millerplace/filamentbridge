@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "id": "finding-architecture-001",
+  "title": "Billing retry policy is duplicated across workers",
+  "category": "architecture",
+  "severity": "high",
+  "priority": "p1",
+  "confidence": "medium",
+  "approval_tier": "codeowner",
+  "automation": {
+    "eligible": true,
+    "reason": "Agent may draft a refactor, but shared billing behavior requires CODEOWNER review before merge."
+  },
+  "affected_files": [
+    {
+      "path": "src/billing/invoice_worker.py",
+      "lines": "120-150",
+      "symbol": "retry_invoice_charge"
+    },
+    {
+      "path": "src/billing/subscription_worker.py",
+      "lines": "75-101",
+      "symbol": "retry_subscription_charge"
+    }
+  ],
+  "evidence": [
+    {
+      "type": "review",
+      "summary": "Two billing workers encode different retry limits and backoff intervals for the same payment operation.",
+      "location": "src/billing/invoice_worker.py:120 and src/billing/subscription_worker.py:75"
+    }
+  ],
+  "reproduction": {
+    "steps": [
+      "Compare retry constants in the invoice and subscription billing workers.",
+      "Trigger a retryable payment failure in each worker."
+    ],
+    "expected": "Equivalent billing operations follow one reviewed retry policy.",
+    "actual": "Invoice retries stop after three attempts while subscription retries stop after five attempts."
+  },
+  "suggested_fix": "Extract one billing retry policy with explicit tests for attempt limits, backoff, and terminal failure handling.",
+  "source": {
+    "kind": "agent",
+    "name": "architecture-reviewer",
+    "run_url": null
+  },
+  "timestamps": {
+    "created_at": "2026-05-11T00:00:00Z",
+    "updated_at": "2026-05-11T00:00:00Z"
+  },
+  "redaction_notes": "Example data only."
+}
