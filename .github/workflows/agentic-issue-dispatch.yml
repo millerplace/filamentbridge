@@ -1,0 +1,150 @@
+name: Agentic Issue Dispatch
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Optional issue number. Leave empty to scan ready issues.
+        required: false
+        default: ""
+      create_branch:
+        description: Create the computed branch for eligible issues
+        required: true
+        type: boolean
+        default: false
+      comment_handoff:
+        description: Add a handoff comment to eligible issues
+        required: true
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions: {}
+
+concurrency:
+  group: agentic-issue-dispatch-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      ISSUE_NUMBER: ${{ inputs.issue_number || '' }}
+      CREATE_BRANCH: ${{ inputs.create_branch || 'false' }}
+      COMMENT_HANDOFF: ${{ inputs.comment_handoff || 'true' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Evaluate eligible issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          repo = os.environ["GH_REPO"]
+          issue_number = os.environ.get("ISSUE_NUMBER", "").strip()
+          create_branch = os.environ.get("CREATE_BRANCH", "false").lower() == "true"
+          comment_handoff = os.environ.get("COMMENT_HANDOFF", "true").lower() == "true"
+          temp_dir = Path(os.environ["RUNNER_TEMP"])
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+
+          def gh_json(args):
+              output = subprocess.check_output(["gh", *args], text=True)
+              return json.loads(output)
+
+          if issue_number:
+              issues = [gh_json(["issue", "view", issue_number, "--json", "number,title,body,labels"])]
+          else:
+              issues = gh_json([
+                  "issue", "list",
+                  "--state", "open",
+                  "--label", "agentic",
+                  "--label", "agentic:eligible",
+                  "--label", "status:ready-for-agent",
+                  "--json", "number,title,body,labels",
+                  "--limit", "20",
+              ])
+
+          def branch_exists(branch):
+              result = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/git/ref/heads/{branch}"],
+                  text=True,
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              return result.returncode == 0
+
+          def create_branch_if_needed(branch):
+              if branch_exists(branch):
+                  return "exists"
+              default_branch = os.environ.get("GITHUB_REF_NAME") or "main"
+              try:
+                  repo_info = gh_json(["repo", "view", repo, "--json", "defaultBranchRef"])
+                  default_branch = repo_info["defaultBranchRef"]["name"]
+              except Exception:
+                  pass
+              base = gh_json(["api", f"repos/{repo}/git/ref/heads/{default_branch}"])
+              sha = base["object"]["sha"]
+              subprocess.check_call([
+                  "gh", "api", "--method", "POST", f"repos/{repo}/git/refs",
+                  "-f", f"ref=refs/heads/{branch}",
+                  "-f", f"sha={sha}",
+              ])
+              return "created"
+
+          rows = []
+          for issue in issues:
+              labels = [label["name"] for label in issue.get("labels", [])]
+              body_file = temp_dir / f"agentic-issue-{issue['number']}.md"
+              body_file.write_text(issue.get("body") or "", encoding="utf-8")
+              command = [
+                  sys.executable,
+                  ".github/agentic/scripts/dispatch_issue.py",
+                  "--dry-run",
+                  "--issue-number", str(issue["number"]),
+                  "--title", issue["title"],
+                  "--labels", *labels,
+                  "--body-file", str(body_file),
+              ]
+              result = json.loads(subprocess.check_output(command, text=True))
+              branch_action = "not requested"
+              if result["eligible"] and create_branch:
+                  branch_action = create_branch_if_needed(result["branch"])
+                  subprocess.check_call([
+                      "gh", "issue", "edit", str(issue["number"]),
+                      "--add-label", "status:in-progress",
+                      "--remove-label", "status:ready-for-agent",
+                  ])
+              if result["eligible"] and comment_handoff:
+                  subprocess.check_call(["gh", "issue", "comment", str(issue["number"]), "--body", result["handoff"]])
+              rows.append((issue["number"], result, branch_action))
+
+          with summary_path.open("a", encoding="utf-8") as summary:
+              summary.write("## Agentic issue dispatch\n\n")
+              if not rows:
+                  summary.write("No candidate issues found.\n")
+              for number, result, branch_action in rows:
+                  summary.write(f"### Issue #{number}\n\n")
+                  summary.write(f"Eligible: {result['eligible']}\n\n")
+                  summary.write(f"Branch: `{result['branch']}` ({branch_action})\n\n")
+                  if result["reasons"]:
+                      summary.write("Reasons:\n")
+                      for reason in result["reasons"]:
+                          summary.write(f"- {reason}\n")
+                      summary.write("\n")
+                  else:
+                      summary.write(result["handoff"] + "\n\n")
+          PY

@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "id": "finding-security-001",
+  "title": "Password reset token is logged before hashing",
+  "category": "security",
+  "severity": "high",
+  "priority": "p1",
+  "confidence": "high",
+  "approval_tier": "security",
+  "automation": {
+    "eligible": false,
+    "reason": "Security-sensitive token-handling change requires explicit maintainer and security review."
+  },
+  "affected_files": [
+    {
+      "path": "src/auth/password_reset.py",
+      "lines": "42-49",
+      "symbol": "create_reset_token"
+    }
+  ],
+  "evidence": [
+    {
+      "type": "code",
+      "summary": "The reset-token value is sent to application logging before the digest is persisted.",
+      "location": "src/auth/password_reset.py:45",
+      "snippet": "logger.info('reset token generated: %s', token)"
+    }
+  ],
+  "reproduction": {
+    "steps": [
+      "Request a password reset for a test account.",
+      "Inspect application logs for the reset-token generation message."
+    ],
+    "expected": "Logs contain no reset token or token-derived secret material.",
+    "actual": "The reset-token value is present in the application log line."
+  },
+  "suggested_fix": "Remove token material from logs and add a regression test that asserts reset-token creation emits no secret-bearing log fields.",
+  "source": {
+    "kind": "agent",
+    "name": "security-reviewer",
+    "run_url": null
+  },
+  "timestamps": {
+    "created_at": "2026-05-11T00:00:00Z",
+    "updated_at": "2026-05-11T00:00:00Z"
+  },
+  "redaction_notes": "Example data only; no real token value is included."
+}

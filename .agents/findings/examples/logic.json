@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "id": "finding-logic-001",
+  "title": "Expired coupons are accepted at midnight boundary",
+  "category": "logic",
+  "severity": "medium",
+  "priority": "p2",
+  "confidence": "high",
+  "approval_tier": "human",
+  "automation": {
+    "eligible": true,
+    "reason": "Localized date-boundary logic can be fixed with a focused regression test and normal human review."
+  },
+  "affected_files": [
+    {
+      "path": "src/checkout/discounts.py",
+      "lines": "88-96",
+      "symbol": "coupon_is_active"
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "summary": "Boundary review shows the comparison accepts a coupon when current time equals the exclusive expiration timestamp.",
+      "location": "src/checkout/discounts.py:93",
+      "snippet": "return now <= coupon.expires_at"
+    }
+  ],
+  "reproduction": {
+    "steps": [
+      "Create a coupon with expires_at equal to the current request timestamp.",
+      "Apply the coupon during checkout."
+    ],
+    "expected": "The coupon is rejected because expiration is exclusive.",
+    "actual": "The coupon is accepted when now equals expires_at."
+  },
+  "suggested_fix": "Change the comparison to a strict less-than check and add boundary tests for before, equal, and after expiration.",
+  "source": {
+    "kind": "agent",
+    "name": "logic-reviewer",
+    "run_url": null
+  },
+  "timestamps": {
+    "created_at": "2026-05-11T00:00:00Z",
+    "updated_at": "2026-05-11T00:00:00Z"
+  },
+  "redaction_notes": "Example data only."
+}
